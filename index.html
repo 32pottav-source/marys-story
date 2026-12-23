@@ -245,24 +245,46 @@ footer{background:#f6e9ef;text-align:center;padding:40px 20px;color:#856b78}
 
 
 <section id="account">
- <h2>Your Little Corner of Faith</h2>
- <p>Create a local demo profile to explore your dashboard.</p>
+ <h2>Your Little Corner of Faith ♡</h2>
+ <p>Create an account or sign in to visit your personal dashboard.</p>
+
  <div id="loginArea">
-  <form id="loginForm">
-   <label for="username">Your name</label>
-   <input id="username" required placeholder="Your name">
-   <label for="useremail">Your email</label>
-   <input id="useremail" type="email" required placeholder="Your email">
-   <button class="btn">Create Demo Profile</button>
+  <form id="signupForm">
+   <h3>Create Your Account</h3>
+   <label for="signupName">Your name</label>
+   <input id="signupName" type="text" required placeholder="Your name">
+
+   <label for="signupEmail">Email address</label>
+   <input id="signupEmail" type="email" required placeholder="you@example.com">
+
+   <label for="signupPassword">Password</label>
+   <input id="signupPassword" type="password" required minlength="6" placeholder="At least 6 characters">
+
+   <button class="btn" type="submit">Create Account ♡</button>
   </form>
+
+  <hr>
+
+  <form id="loginForm">
+   <h3>Welcome Back</h3>
+   <label for="loginEmail">Email address</label>
+   <input id="loginEmail" type="email" required placeholder="you@example.com">
+
+   <label for="loginPassword">Password</label>
+   <input id="loginPassword" type="password" required placeholder="Your password">
+
+   <button class="btn" type="submit">Sign In</button>
+  </form>
+
+  <p id="authStatus" class="notice" aria-live="polite"></p>
  </div>
- <div id="dashboard">
+
+ <div id="dashboard" style="display:none;">
   <h3 id="welcome"></h3>
   <p>Welcome to your dashboard ♡</p>
   <p>Thank you for being part of Mary's Story.</p>
-  <button class="btn light" onclick="logout()">Sign Out</button>
+  <button class="btn light" type="button" id="logoutButton">Sign Out</button>
  </div>
- <p class="notice">Demo only: profiles are saved in this browser. This is not a secure account system.</p>
 </section>
 
 <footer>
@@ -272,32 +294,146 @@ footer{background:#f6e9ef;text-align:center;padding:40px 20px;color:#856b78}
  <p class="small">Made with love and faith. Educational content should be checked against reliable Catholic sources.</p>
 </footer>
 
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
-document.getElementById('questionForm').addEventListener('submit',function(e){
- e.preventDefault();
- document.getElementById('questionStatus').textContent=
- "Thank you! This demo form does not send your question yet. Connect a form service before publishing.";
- this.reset();
+const SUPABASE_URL = 'https://mntrzyztoyohkiczxaal.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_DiHYSq6s67zqZFZtEtTvNw_JgUTfGMb';
+const SITE_URL = 'https://32pottav-source.github.io/marys-story/';
+
+const supabaseClient = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+// Keep the existing question form working.
+const questionForm = document.getElementById('questionForm');
+
+if (questionForm) {
+  questionForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    document.getElementById('questionStatus').textContent =
+      "Thank you! This demo form does not send your question yet. Connect a form service before publishing.";
+    this.reset();
+  });
+}
+
+const loginArea = document.getElementById('loginArea');
+const dashboard = document.getElementById('dashboard');
+const authStatus = document.getElementById('authStatus');
+
+function showDashboard(user) {
+  loginArea.style.display = 'none';
+  dashboard.style.display = 'block';
+
+  const name = user.user_metadata?.full_name || user.email;
+  document.getElementById('welcome').textContent = 'Hello, ' + name + '!';
+}
+
+function showLogin() {
+  loginArea.style.display = 'block';
+  dashboard.style.display = 'none';
+}
+
+// Create account
+document.getElementById('signupForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  authStatus.textContent = 'Creating your account...';
+
+  const name = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const password = document.getElementById('signupPassword').value;
+
+  const { data, error } = await supabaseClient.auth.signUp({
+    email: email,
+    password: password,
+    options: {
+      data: { full_name: name },
+      emailRedirectTo: SITE_URL
+    }
+  });
+
+  if (error) {
+    authStatus.textContent = error.message;
+    return;
+  }
+
+  if (data.session) {
+    showDashboard(data.user);
+    authStatus.textContent = '';
+  } else {
+    authStatus.textContent =
+      'Please check your email and click the confirmation link before signing in. ❤️';
+  }
+
+  this.reset();
 });
 
-document.getElementById('loginForm').addEventListener('submit',function(e){
- e.preventDefault();
- const name=document.getElementById('username').value.trim();
- localStorage.setItem('maryDemoName',name);
- showDashboard(name);
+// Sign in
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  authStatus.textContent = 'Signing in...';
+
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email: email,
+    password: password
+  });
+
+  if (error) {
+    authStatus.textContent = error.message;
+    return;
+  }
+
+  authStatus.textContent = '';
+  showDashboard(data.user);
+  this.reset();
 });
-function showDashboard(name){
- document.getElementById('loginArea').style.display='none';
- document.getElementById('dashboard').style.display='block';
- document.getElementById('welcome').textContent='Hello, '+name+'!';
+
+// Sign out
+document.getElementById('logoutButton').addEventListener('click', async function() {
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    authStatus.textContent = error.message;
+    return;
+  }
+
+  showLogin();
+  authStatus.textContent = 'You have signed out successfully.';
+});
+
+// Restore an existing sign-in when the page opens.
+async function checkExistingSession() {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error) {
+    authStatus.textContent = error.message;
+    return;
+  }
+
+  if (data.session) {
+    showDashboard(data.session.user);
+  } else {
+    showLogin();
+  }
 }
-function logout(){
- localStorage.removeItem('maryDemoName');
- document.getElementById('loginArea').style.display='block';
- document.getElementById('dashboard').style.display='none';
-}
-const savedName=localStorage.getItem('maryDemoName');
-if(savedName) showDashboard(savedName);
+
+checkExistingSession();
+
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_IN' && session) {
+    showDashboard(session.user);
+  }
+
+  if (event === 'SIGNED_OUT') {
+    showLogin();
+  }
+});
 </script>
+
 </body>
 </html>
